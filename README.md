@@ -17,3 +17,7 @@ Use the HTTPS demo on mobile for device sensors where supported. Touch and mouse
 - `input.js` handles resizing, animation timing and input.
 
 All account details and prices are illustrative. No transactions or account access.
+
+## Preview
+
+[Watch the demo](./demo.mp4)
