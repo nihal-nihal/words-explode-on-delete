@@ -1,70 +1,160 @@
-// A compact logical screen, with responsive scaling handled by input.js.
-const white='#fafafa',muted='#99999f',paper='#19191b',green='#51bb89',red='#f06b62';
-function label(s,x,y,size=14,color=white,weight=500,align='left'){
-  c.font=weight+' '+size+'px -apple-system,system-ui,sans-serif';
-  c.textAlign=align;c.textBaseline='middle';c.fillStyle=color;c.fillText(s,x,y);
-}
-function line(x,y,X,Y,w,color){
-  c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);c.lineWidth=w;c.strokeStyle=color;c.stroke();
-}
-function grad(x,y,X,Y,...colors){
-  const g=c.createLinearGradient(x,y,X,Y);colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v));return g;
-}
-function pill(x,y,w,h,title,bg=paper,fg=white){
-  box(x,y,w,h,h/2,bg);text(title,x+w/2,y+h/2,14,fg);
-}
-function header(title){
-  text(title,190,54,16,white);line(18,85,362,85,1,'#222');
-}
-function noise(w,h,opacity){
-  const el=document.createElement('canvas');el.width=w;el.height=h;
-  const ctx=el.getContext('2d'),pixels=ctx.createImageData(w,h);
-  for(let i=0;i<pixels.data.length;i+=4){
-    const n=Math.random()*255;
-    pixels.data.set([n,n,n,opacity],i);
+const main = document.querySelector("main");
+const messages = [
+  "Your transfer to Anika has been deposited.",
+  "Your payment of ₹1,250 was successful.",
+  "Your account statement is ready to view.",
+  "You received ₹500 from Aarav.",
+  "Your virtual card is ready to use.",
+  "You added ₹2,000 to your travel fund.",
+  "Your balance is above your savings goal.",
+  "Your monthly summary is ready.",
+];
+const glyphs = [],
+  layer = document.createElement("canvas");
+layer.width = 780;
+layer.height = 1620;
+const ctx = layer.getContext("2d");
+ctx.scale(2, 2);
+main.insertAdjacentHTML(
+  "beforeend",
+  '<nav><button aria-label="Restore messages"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true" data-slot="icon"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99"></path></svg></button><button aria-label="Toggle theme"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true" data-slot="icon"><path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.72 9.72 0 0 1 18 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 0 0 3 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 0 0 9.002-5.998Z"></path></svg></button></nav><small>TODAY</small><section></section>',
+);
+main.append(layer);
+const list = main.querySelector("section");
+
+function remove(row) {
+  const bounds = main.getBoundingClientRect(),
+    scale = 390 / bounds.width;
+  for (const letter of row.querySelectorAll("span")) {
+    const r = letter.getBoundingClientRect();
+    if (letter.textContent.trim())
+      glyphs.push({
+        char: letter.textContent,
+        x: (r.left - bounds.left) * scale,
+        y: (r.bottom - bounds.top) * scale,
+        vx: (Math.random() - 0.5) * 420,
+        vy: -Math.random() * 285,
+        a: 0,
+        w: Math.random() * 10 - 5,
+      });
   }
-  ctx.putImageData(pixels,0,0);return el;
+  row.style.height = "0";
+  row.style.opacity = 0;
+  row.style.pointerEvents = "none";
+  setTimeout(() => row.remove(), 320);
 }
-function stage(draw,input){
-  let sx,sy,at;
-  run(380,760,draw,(type,x,y)=>{
-    if(type==='start'){sx=x;sy=y;at=performance.now()}
-    input(type,x,y,x-sx,y-sy,(performance.now()-at)/1000);
+function populate() {
+  glyphs.length = 0;
+  list.replaceChildren();
+  messages.forEach((message, i) => {
+    const row = document.createElement("div");
+    row.innerHTML =
+      '<button aria-label="Delete">Delete</button><button class="msg"><b>' +
+      (i % 2
+        ? '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true" data-slot="icon"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 19.5 15-15m0 0H8.25m11.25 0v11.25"></path></svg>'
+        : '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true" data-slot="icon"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 13.5 12 21m0 0-7.5-7.5M12 21V3"></path></svg>') +
+      "</b><div>" +
+      message
+        .split(" ")
+        .map(
+          (word) =>
+            "<i>" +
+            [...word].map((l) => "<span>" + l + "</span>").join("") +
+            "</i>",
+        )
+        .join(" ") +
+      "<time>" +
+      (i + 1) +
+      "h ago</time></div><em>●</em></button>";
+    const b = row.lastChild;
+    let start = 0,
+      d = 0;
+    b.onpointerdown = (e) => {
+      start = e.clientX;
+      d = 0;
+      b.setPointerCapture(e.pointerId);
+    };
+    b.onpointermove = (e) => {
+      if (!b.hasPointerCapture(e.pointerId)) return;
+      d = Math.max(0, start - e.clientX);
+      b.style.translate = -d + "px";
+    };
+    b.onpointerup = () => {
+      if (d > b.offsetWidth * 0.42 || d < 4) remove(row);
+      else b.style.translate = d > 15 ? "-22cqw" : "0";
+    };
+    b.onpointercancel = () => (b.style.translate = "0");
+    b.onclick = (e) => {
+      if (e.detail === 0) remove(row);
+    };
+    row.firstChild.onclick = () => remove(row);
+    list.append(row);
   });
 }
-let items=['Your weekly summary is ready','Your transfer has arrived','Your statement is available','Your watchlist has changed','A new device was added','Your deposit was processed','Your monthly report is ready','Your savings goal is on track'];
-const bits=[];
-let pos=items.map((_,i)=>i),row=-1,dx=0,light=false;
-stage(dt=>{
-  const fg=light?'#111':white,bg=light?'#f7f7f7':'#080808';
-  box(0,0,380,760,0,bg);
-  pill(308,24,48,44,light?'☾':'☀',light?'#eee':paper,fg);label('Inbox',22,55,26,fg,660);
-  if(!items.length)text('Tap to restore',190,390,18,fg);
-  items.forEach((s,i)=>{
-    pos[i]=mix(pos[i],i,1-exp(-16*dt));
-    const y=130+pos[i]*73;
-    c.save();
-    if(i===row&&dx<0){
-      box(380+dx,y-34,-dx,68,0,'#e34748');text('Delete',380+dx/2,y,13,white);c.translate(dx,0);
-    }
-    box(19,y-18,36,36,11,light?'#e0e0e0':paper);text('✦',37,y,15,'#ac8af6');
-    label(s,68,y-7,14,fg);label((9+i)+':15',68,y+15,12,muted);dot(349,y,4,'#8b65ff');
-    c.restore();
-  });
-  for(const b of bits){
-    b.vy+=dt*860;b.y+=b.vy*dt;b.x+=b.vx*dt;b.r+=dt*b.vx*.04;
-    if(b.y>749){b.y=749;b.vy*=-.38;b.vx*=.74}
-    if(b.x<6||b.x>374)b.vx*=-1;
-    c.save();c.translate(b.x,b.y);c.rotate(b.r);text(b.s,0,0,12,fg);c.restore();
-  }
-},(event,x,y,X)=>{
-  if(event==='start'){if(y<90){light=!light;return}row=round((y-130)/73)}
-  if(event==='move')dx=clamp(X,-130,0);
-  if(event==='end'){
-    if(!items.length){location.reload();return}
-    if(dx< -62&&items[row]){
-      Array.from(items[row]).forEach((s,i)=>bits.push({s,x:35+i*8,y:130+row*73,vx:Math.random()*280-140,vy:Math.random()*-360,r:0}));
-      items.splice(row,1);pos.splice(row,1);
-    }row=-1;dx=0;
+main.querySelector("nav button").onclick = populate;
+main.querySelector("nav button+button").onclick = () =>
+  main.classList.toggle("day");
+let previous;
+main.addEventListener("pointermove", (e) => {
+  const r = main.getBoundingClientRect(),
+    x = ((e.clientX - r.left) * 390) / r.width,
+    y = ((e.clientY - r.top) * 810) / r.height;
+  const dx = previous ? x - previous.x : 0,
+    dy = previous ? y - previous.y : 0;
+  previous = { x, y };
+  for (const p of glyphs) {
+    const dist = Math.hypot(x - p.x, y - p.y),
+      force = Math.max(0, 1 - dist / 66);
+    if (!force) continue;
+    p.vx = Math.max(
+      -700,
+      Math.min(700, p.vx + force * (dx * 17 + (p.x - x) * 5)),
+    );
+    p.vy = Math.max(
+      -650,
+      Math.min(p.vy, -force * (300 + Math.max(0, -dy) * 14)),
+    );
+    p.w += force * dx * 0.18;
   }
 });
+main.onpointerleave = () => {
+  previous = null;
+};
+let last = 0;
+function animate(now) {
+  const dt = Math.min(0.032, (now - last) / 1000);
+  last = now;
+  ctx.clearRect(0, 0, 390, 810);
+  ctx.fillStyle = main.classList.contains("day") ? "#171717" : "white";
+  ctx.font = "500 14px Inter";
+  for (let i = 0; i < glyphs.length; i++) {
+    const p = glyphs[i];
+    p.vy += 980 * dt;
+    if (p.y < 22) {
+      p.y = 22;
+      p.vy = Math.abs(p.vy) * 0.4;
+    }
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.a += dt * p.w;
+    if (p.x < 18 || p.x > 372) {
+      p.vx *= -0.62;
+      p.x = Math.max(18, Math.min(372, p.x));
+    }
+    const floor = 777 - Math.floor(i / 34) * 10 + Math.sin(i * 17) * 4;
+    if (p.y >= floor) {
+      p.y = floor;
+      p.vy *= -0.38;
+      p.vx *= 0.82;
+      p.w *= 0.83;
+    }
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.a);
+    ctx.fillText(p.char, 0, 0);
+    ctx.restore();
+  }
+  requestAnimationFrame(animate);
+}
+populate();
+requestAnimationFrame(animate);
